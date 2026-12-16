@@ -115,4 +115,15 @@ jobs:
             echo "- **Auteur** : \`${{ github.actor }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    if: startsWith(github.ref,'refs/tags/v')
+    needs: deploy-production
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    
+    steps:
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
