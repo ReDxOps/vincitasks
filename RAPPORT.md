@@ -18,10 +18,14 @@ Dépôt : https://github.com/ReDxOps/vincitasks
 - Standardisation du processus de contribution.
 
 #### Étape 3 — Protection de la branche main
-- Configuration du ruleset de protection.
-- Interdiction des push directs, des push forcés et de la suppression de main.
-- Passage obligatoire par une Pull Request.
-- Un push direct vers la branche `main` a été tenté afin de vérifier l'efficacité des règles de protection. Le push a été refusé par GitHub.
+Configuration du ruleset sur `main` :
+- **Require a pull request before merging** (1 approbation obligatoire, revue par le binôme `@eman-fatimaaa`) : évite les modifications directes sans relecture.
+- **Require review from Code Owners** : garantit la validation des propriétaires désignés sur les fichiers sensibles (comme `.github/workflows/`).
+- **Restrict deletions** : empêche la suppression accidentelle de la branche principale.
+- **Block force pushes** : évite la réécriture ou la perte de l'historique sur `main`.
+- **Dismiss stale pull request approvals when new commits are pushed** : garantit que la validation porte bien sur le dernier code poussé.
+- **Require conversation resolution before merging** : assure que toutes les remarques de revue ont été traitées avant la fusion.
+- **Bypass list vide** : personne ne peut contourner ces règles.
 
 ![Preuve du refus du push direct](captures/refus-push-main.png)
 
@@ -68,8 +72,7 @@ Modification du test `test_health` pour provoquer un échec.
 - Erreur : `AssertionError: assert 'ok' == 'ko'`.
 
 La modification a ensuite été annulée avec `git revert`.
-Cette expérience démontre la capacité du pipeline à détecter
-automatiquement les anomalies.
+Avoir un retour en 15 secondes permet de détecter une erreur tout de suite, avant de passer à autre chose, sans bloquer le reste de l'équipe sur des PR cassées.
 
 ---
 
@@ -85,10 +88,15 @@ automatiquement les anomalies.
 Activation du cache pip pour réutiliser les packages
 précédemment téléchargés et optimiser le temps d'installation.
 
-| Exécution | Lint ruff | Test Python 3.11 | Test Python 3.12
+| Exécution (`pip install`) | Lint ruff | Test Python 3.11 | Test Python 3.12 |
 |---|---|---|---|
-| Sans cache | 18s | 10s | 22s |
-| Avec cache | 16s | 11s | 9s |
+| Sans cache | 3s | 4s | 3s |
+| Avec cache (1er passage, cache miss) | 3s | 3s | 4s |
+| Avec cache (2e passage, cache hit) | 5s | 4s | 4s |
+
+Les durées de `pip install` bougent très peu (entre 3s et 5s) car `requirements-dev.txt` contient peu de dépendances : le gain du cache est négligeable sur un petit projet par rapport au temps de restauration et de sauvegarde du cache. Sur un projet avec plus de paquets, l'écart serait beaucoup plus net.
+
+![Résultats CI au vert](captures/resultatsVerts.png)
 
 #### Étape 12 — Pipeline obligatoire
 Configuration des checks obligatoires avant la fusion :
