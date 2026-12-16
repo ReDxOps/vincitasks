@@ -15,6 +15,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      reference: ghcr.io/redxops/vincitasks@${{ steps.buildandpush.outputs.digest }}
 
     steps:
       - name: Checkout code
@@ -40,6 +43,7 @@ jobs:
             type=sha
 
       - name: Build and push
+        id: buildandpush
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc #v7.4.0
         with:
           push: ${{ github.event_name != 'pull_request' }}
@@ -48,3 +52,67 @@ jobs:
             APP_VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy-recette:
+    name: Deploy on recette environment
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    environment: recette
+    needs: image
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 #v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy to recette
+        run: bash scripts/deploy.sh recette "${{ needs.image.outputs.reference }}"
+
+      - name: Run smoke test
+        run: bash scripts/smoke-test.sh "${{ needs.image.outputs.version }}"
+
+  deploy-production:
+    name: Deploy on production environment
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    environment: production
+    needs: [image, deploy-recette]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 #v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy to production
+        run: bash scripts/deploy.sh production "${{ needs.image.outputs.reference }}"
+
+      - name: Run smoke test
+        run: bash scripts/smoke-test.sh "${{ needs.image.outputs.version }}"
+
+      - name: Write deployment summary
+        run: |
+          {
+            echo "## Déploiement en production"
+            echo "- **Image** : \`${{ needs.image.outputs.reference }}\`"
+            echo "- **Version** : \`${{ needs.image.outputs.version }}\`"
+            echo "- **Commit** : \`${{ github.sha }}\`"
+            echo "- **Auteur** : \`${{ github.actor }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
