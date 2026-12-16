@@ -127,6 +127,40 @@ la qualité du code avant son intégration dans la branche main.
 
 ## Jour 2 – Build, versionnement et déploiement continu
 
+### TP 2A — Construire et publier l'image
+
+#### Étape 1 — Écriture du Dockerfile
+- Création d'un `Dockerfile` multi-stage basé sur `python:3.12-slim` (installation des dépendances dans `/install` puis copie dans l'image finale).
+- Exécution sous l'utilisateur non-root `10001`, serveur `gunicorn` sur le port `8000`, base SQLite dans `/tmp/vincitasks.db`, variable `APP_VERSION` et `HEALTHCHECK` sur `/health`.
+- Ajout de `.dockerignore` (`.git`, `.venv`, `tests`, `*.db`).
+
+#### Étape 2 — Test en local
+- Vérification du endpoint `/health` (`{"status":"ok","version":"0.0.1-local"}`) et de l'UID (`uid=10001`).
+
+![Test local du conteneur](<captures/Capture d’écran 2026-12-16 à 13.32.04.png>)
+
+Comparaison des tailles d'images :
+
+| Image de base | Taille (disk) | Taille compressée |
+|---|---|---|
+| `python:3.12-slim` | 222 MB | 47.6 MB |
+| `python:3.12` | 1.64 GB | 411 MB |
+
+![Comparaison des tailles d'images](<captures/Capture d’écran 2026-12-16 à 13.57.38.png>)
+
+#### Étape 3 — Publication de l'image depuis le pipeline
+- Création de `.github/workflows/cd.yml` déclenché sur `push` vers `main` et les tags `v*.*.*`.
+- Configuration des permissions (`contents: read`, `packages: write`), Buildx, connexion à `ghcr.io`, calcul des tags (`sha`, `semver`), passage de `APP_VERSION` et cache GitHub Actions (`type=gha,mode=max`).
+- Fusion via une Pull Request avec passage de la CI.
+
+#### Étape 4 — Première version (`v1.0.0`)
+- Création et push du tag `v1.0.0`, publication des tags `1.0.0` et `sha-5a2e819` sur GHCR en visibilité publique.
+- Digest de l'image `1.0.0` : `sha256:59cfd7bf0599e12f84196ea13f8661e8d32770f951f8325069fa7fd415df78a8`
+
+Un tag est un alias lisible et mutable qui peut être réaffecté à une nouvelle image au fil du temps (comme `latest` ou `1.0.0`). Un digest (`sha256:...`) est l'empreinte cryptographique immuable d'un manifeste d'image précis, garantissant de déployer exactement le même contenu à chaque fois.
+
+![Package GHCR vincitasks](<captures/Capture d’écran 2026-12-16 à 14.37.20.png>)
+
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
 ## Jour 4 – DAST, non-régression, performance du pipeline
