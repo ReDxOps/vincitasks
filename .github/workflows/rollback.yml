@@ -1,18 +1,29 @@
-name: Rollback
+name: Rollback production
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à restaurer (ex: 1.0.0)"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   rollback:
-    name: Rollback
+    name: Rollback production
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      contents: read
+      packages: read
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 #v4.8.0
         with:
@@ -20,4 +31,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Docker pull image
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${{ inputs.version }}"
+          docker pull "$IMAGE" || { echo "Image introuvable : $IMAGE"; exit 1; }
 
+      - name: Deploy to production
+        run: bash scripts/deploy.sh production "ghcr.io/${GITHUB_REPOSITORY,,}:${{ inputs.version }}"
+
+      - name: Run smoke test
+        run: bash scripts/smoke-test.sh "${{ inputs.version }}"
