@@ -169,6 +169,29 @@ Un tag est un alias lisible et mutable qui peut être réaffecté à une nouvell
 
 ![Package GHCR vincitasks](<captures/Capture d’écran 2026-12-16 à 14.37.20.png>)
 
+---
+
+### TP 2B — Déploiement continu en recette et en production
+
+#### Étape 5 — Création des environnements
+- `recette` : aucune règle de blocage, branches/tags autorisés `main` et `v*`.
+- `production` : `Required reviewers` (`@eman-fatimaaa`), `Prevent self-review` activé, branches/tags autorisés `main` et `v*`.
+
+![Configuration environnement recette](<captures/Capture d’écran 2026-12-16 à 14.42.35.png>)
+![Configuration environnement production](<captures/Capture d’écran 2026-12-16 à 14.46.50.png>)
+
+#### Étape 6 — Jobs de déploiement
+- Ajout de `.gitattributes` (`*.sh text eol=lf`), `scripts/deploy.sh` et `scripts/smoke-test.sh`.
+- Exposition des outputs `version` et `reference` (par digest) dans le job `image`.
+- Ajout des jobs `deploy-recette` et `deploy-production` (déploiement par digest, smoke test, résumé dans `$GITHUB_STEP_SUMMARY`).
+
+#### Étape 7 — Déroulement du processus complet
+- Fusion de la PR #3 sur `main` : exécution de `image`, déploiement automatique en `recette`, puis mise en attente d'approbation pour `production`.
+- Approbation par le binôme et exécution du déploiement en `production`.
+
+![Attente d'approbation en production](<captures/Capture d’écran 2026-12-16 à 15.51.27.png>)
+![Résumé du déploiement en production](<captures/Capture d’écran 2026-12-16 à 15.55.52.png>)
+
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
 ## Jour 4 – DAST, non-régression, performance du pipeline
