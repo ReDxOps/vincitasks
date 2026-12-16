@@ -192,6 +192,27 @@ Un tag est un alias lisible et mutable qui peut être réaffecté à une nouvell
 ![Attente d'approbation en production](<captures/Capture d’écran 2026-12-16 à 15.51.27.png>)
 ![Résumé du déploiement en production](<captures/Capture d’écran 2026-12-16 à 15.55.52.png>)
 
+---
+
+### TP 2C — Release versionnée et retour arrière
+
+#### Étape 8 — Release automatique (`v1.1.0`)
+- Ajout du job `release` dans `.github/workflows/cd.yml` (`needs: deploy-production`, `if: startsWith(github.ref, 'refs/tags/v')`, `contents: write`) avec `gh release create --generate-notes --verify-tag`.
+- Publication de `v1.1.0` : il s'agit d'un incrément **mineur** (SemVer) car le champ `priority` ajoute une nouvelle fonctionnalité rétrocompatible, sans casser l'existant.
+
+![Release GitHub v1.1.0](<captures/Capture d’écran 2026-12-16 à 16.48.34.png>)
+
+#### Étape 9 — Workflow de retour arrière
+- Création de `.github/workflows/rollback.yml` (`workflow_dispatch` avec l'entrée obligatoire `version`, environnement `production`).
+- Pull de `ghcr.io/<depot>:<version>` avec échec explicite si l'image n'existe pas, déploiement et smoke test.
+
+#### Étape 10 — Exercice d'incident (`1.1.0` → `1.0.0`)
+- Heure de décision : `20:05` → Test de fumée réussi : `20:06`.
+- **Temps de restauration mesuré : 1 minute** (les étapes les plus longues étant la validation manuelle post-incident et le `docker pull`).
+- Pistes pour le réduire :
+  1. **Rollback automatique** si le smoke test échoue lors du déploiement, afin d'éviter l'attente d'approbation manuelle.
+  2. **Pré-téléchargement de l'image précédente** (`docker pull` en avance sur la cible) pour supprimer le temps de transfert réseau lors de la restauration.
+
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
 ## Jour 4 – DAST, non-régression, performance du pipeline
