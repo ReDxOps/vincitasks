@@ -1,7 +1,7 @@
 # Rapport de TP – CI/CD M1
 
-Nom(s) : Eman Fatima, Remy Dubois, Audrey
-Dépôt : https://github.com/eman-fatimaaa/VINCITASKS/tree/feat/priorite-taches
+Nom(s) : Remy Dubois
+Dépôt : https://github.com/ReDxOps/vincitasks
 
 ## Jour 1 — Contrôle des changements et intégration continue
 
@@ -9,7 +9,7 @@ Dépôt : https://github.com/eman-fatimaaa/VINCITASKS/tree/feat/priorite-taches
 
 #### Étape 1 — Création du dépôt
 - Création du dépôt GitHub et configuration de SSH.
-- Configuration de l'environnement Python 3.12.
+- Configuration de l'environnement via venv.
 - Vérification locale avec Pytest et Ruff.
 
 #### Étape 2 — Règles de contribution
@@ -85,11 +85,10 @@ automatiquement les anomalies.
 Activation du cache pip pour réutiliser les packages
 précédemment téléchargés et optimiser le temps d'installation.
 
-| Exécution | Python 3.11 | Python 3.12 |
-|---|---|---|
-| Sans cache | 3 s | 6 s |
-| Premier passage | À compléter | À compléter |
-| Second passage | À compléter | À compléter |
+| Exécution | Lint ruff | Test Python 3.11 | Test Python 3.12
+|---|---|---|---|
+| Sans cache | 18s | 10s | 22s |
+| Avec cache | 16s | 11s | 9s |
 
 #### Étape 12 — Pipeline obligatoire
 Configuration des checks obligatoires avant la fusion :
@@ -118,8 +117,6 @@ Une Pull Request dont les tests échouent ne peut pas
 - Flask
 - Pytest
 - Ruff
-- YAML
-- JUnit XML
 
 ### Conclusion
 
