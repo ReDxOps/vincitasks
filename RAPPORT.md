@@ -215,4 +215,71 @@ Un tag est un alias lisible et mutable qui peut être réaffecté à une nouvell
 
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
+### TP 3A — Chasse aux secrets et durcissement
+
+#### Étape 1 — Inventaire des secrets
+
+| Fichier et ligne | Règle gitleaks | Vrai secret ou faux positif ? | Justification |
+|---|---|---|---|
+| `app/config.py:10` | `generic-api-key` | Vrai secret | Clé `STORAGE_SECRET_ACCESS_KEY` en dur |
+
+![Résultat gitleaks](<captures/Capture d’écran 2026-12-17 à 12.01.33.png>)
+![Secrets dans app/config.py](<captures/Capture d’écran 2026-12-17 à 12.03.48.png>)
+
+- **Comparaison avec `bandit -r app wsgi.py`** : Bandit remonte `B105` sur `app/config.py:8` (`SECRET_KEY`) et `app/config.py:10` (`STORAGE_SECRET_ACCESS_KEY`), alors que Gitleaks ne détecte que la ligne 10. Gitleaks cherche des formats connus (comme `ghp_...` pour un jeton GitHub) ou des chaînes qui paraissent aléatoires : des valeurs lisibles comme `vinci-super-secret-key-2026` ou `AKIAZ7VINCITASKS0001` passent donc sous son radar, tandis que Bandit repère directement les noms de variables sensibles (`SECRET`, `PASSWORD`, etc.) dans le code Python.
+
+![Alertes Bandit B104 et B105](<captures/Capture d’écran 2026-12-17 à 12.15.37.png>)
+![Alertes Bandit B608 et B506](<captures/Capture d’écran 2026-12-17 à 12.15.50.png>)
+
+#### Étape 2 — Procédure de remédiation
+- *À compléter avec tes justifications (ordre des actions, qui prévenir, vérification des logs, réécriture d'historique Git).*
+
+#### Étape 3 — Externalisation des secrets
+- Remplacement des valeurs en dur dans `app/config.py` par `os.environ.get(...)`.
+- Ajout du secret d'environnement `SECRET_KEY` dans `production` et passage via `-e SECRET_KEY` dans `scripts/deploy.sh`.
+
+![Externalisation dans app/config.py](<captures/Capture d’écran 2026-12-17 à 12.19.13.png>)
+
+#### Étape 4 — Gitleaks en CI et pre-commit
+- Ajout du job `secrets` dans `.github/workflows/security.yml` avec `fetch-depth: 0`. Le job échoue encore après retrait des secrets dans `app/config.py` car Gitleaks scanne tout l'historique Git (`4518af6e...`). Création de `.gitleaksignore` avec l'empreinte du secret révoqué.
+- Ajout de `.pre-commit-config.yaml` : tentative de commit d'un faux jeton `ghp_` refusée par le hook Gitleaks.
+- Activation de **Secret scanning** et **Push protection** sur GitHub.
+
+![Blocage pre-commit](<captures/Capture d’écran 2026-12-17 à 14.12.08.png>)
+
+#### Étape 5 — Durcissement des workflows
+- `permissions: {}` par défaut et droits minimaux par job.
+- `persist-credentials: false` sur les `actions/checkout`.
+- Épinglage des actions par SHA complet avec la version en commentaire.
+- Aucune interpolation directe de `${{ github.event... }}` dans les `run:`.
+
+#### Étape 6 — Dependabot
+- Ajout de `.github/dependabot.yml` (`github-actions`, `pip`, `docker`, fréquence hebdomadaire).
+
+![PR ouvertes par Dependabot](<captures/Capture d’écran 2026-12-17 à 14.28.43.png>)
+
+---
+
+### TP 3B — Pipeline de sécurité
+
+#### Étape 7 — Pipeline `security.yml`
+- Déclencheurs : `push` et `pull_request` sur `main`, `schedule` hebdomadaire (`0 6 * * 1`), `workflow_dispatch`.
+- Jobs en parallèle : `secrets` (Gitleaks), `sast` (Semgrep + upload SARIF), `bandit`, `sca` (`pip-audit` + Trivy `fs`), `image` (build + Trivy `image` + SBOM CycloneDX archivé 90 jours).
+
+#### Étape 8 — Contrôles obligatoires et constats
+- Ajout de `Secrets (gitleaks)`, `Bandit`, `Sca (pip-audit and trivy)` et `Image and SBOM scan` aux status checks requis de `main`.
+
+![Status checks obligatoires](<captures/Capture d’écran 2026-12-17 à 15.12.09.png>)
+![Échec des contrôles sur PR](<captures/Capture d’écran 2026-12-17 à 15.12.59.png>)
+
+Problèmes détectés sur le code actuel (run `50072374913`) :
+- **Bandit** :
+  - `B104` (Medium) dans `wsgi.py:6` : écoute sur `0.0.0.0`.
+  - `B608` (Medium) dans `app/routes.py:68` : construction de requête SQL par concaténation.
+  - `B506` (Medium) dans `app/routes.py:76` : utilisation non sécurisée de `yaml.load(..., Loader=yaml.Loader)`.
+- **pip-audit** (`requirements.txt`) :
+  - `requests 2.31.0` : `PYSEC-2026-1873`, `PYSEC-2026-1872`, `PYSEC-2026-2275` (corrigés en `2.33.0`).
+- **Trivy (`image`)** :
+  - 11 vulnérabilités `HIGH` dans les paquets Debian de l'image de base (`libc-bin`, `libssl3t64`, `libzstd1`, `login.defs`, `openssl`, `openssl-provider-legacy`, `passwd`).
+
 ## Jour 4 – DAST, non-régression, performance du pipeline
