@@ -232,7 +232,12 @@ Un tag est un alias lisible et mutable qui peut être réaffecté à une nouvell
 ![Alertes Bandit B608 et B506](<captures/Capture d’écran 2026-12-17 à 12.15.50.png>)
 
 #### Étape 2 — Procédure de remédiation
-- *À compléter avec tes justifications (ordre des actions, qui prévenir, vérification des logs, réécriture d'historique Git).*
+En cas de fuite de secrets réels :
+1. **Révocation et rotation en priorité** : prévenir les **administrateurs** pour révoquer immédiatement les clés exposées et en générer de nouvelles.
+2. **Alerte sécurité** : prévenir le **RSSI** pour évaluer les risques et l'impact de la fuite.
+3. **Correction du code** : prévenir les **développeurs** pour externaliser les secrets hors du code (`os.environ.get(...)`) et injecter les nouvelles valeurs via les variables d'environnement.
+4. **Vérification d'usage frauduleux** : analyser avec les administrateurs les **logs du stockage** (et journaux d'accès) depuis la date du commit pour détecter toute activité suspecte.
+5. **Historique Git** : **ne pas réécrire l'historique Git**. Conserver l'historique est utile pour l'audit et la traçabilité, et une réécriture (`force push`) risque de casser le dépôt partagé. De plus, le code ayant déjà été poussé sur GitHub, le secret est compromis (clones, caches possibles) : seule la révocation protège réellement.
 
 #### Étape 3 — Externalisation des secrets
 - Remplacement des valeurs en dur dans `app/config.py` par `os.environ.get(...)`.
@@ -281,5 +286,37 @@ Problèmes détectés sur le code actuel (run `50072374913`) :
   - `requests 2.31.0` : `PYSEC-2026-1873`, `PYSEC-2026-1872`, `PYSEC-2026-2275` (corrigés en `2.33.0`).
 - **Trivy (`image`)** :
   - 11 vulnérabilités `HIGH` dans les paquets Debian de l'image de base (`libc-bin`, `libssl3t64`, `libzstd1`, `login.defs`, `openssl`, `openssl-provider-legacy`, `passwd`).
+
+---
+
+### TP 3C — Remédiation, non-régression et conformité
+
+#### Étape 9 — Correction du code et tests de non-régression
+- Ajout de `tests/test_security.py` avec 3 tests ciblant l'injection SQL (`/tasks/search`), le chargement YAML dangereux (`/tasks/import`) et la configuration de `wsgi.py`.
+- **Échec constaté avant correction** (`pytest` : `3 failed`, dont exécution de `echo pwned` via YAML et retour de la tâche sur `' OR '1'='1`).
+- **Corrections appliquées** dans `app/routes.py` (requête SQL paramétrée, `yaml.safe_load` avec retour `400` sur erreur/type invalide) et `wsgi.py` (`host="127.0.0.1"`, `debug=False`).
+- **Succès après correction** : `12 passed` (`pytest`), `All checks passed!` (`ruff`), `No issues identified` (`bandit`).
+
+#### Étape 10 — Mise à jour des dépendances
+- Mise à jour de `requirements.txt` (`Flask==3.1.3`, `Werkzeug==3.1.9`, `Jinja2==3.1.6`, `requests==2.33.0`) : `pip-audit -r requirements.txt` ne remonte plus aucune vulnérabilité.
+- Ajout de `apt-get update && apt-get upgrade -y` dans `Dockerfile` : le job `Image and SBOM scan` passe au vert sur la PR #15.
+
+#### Étape 11 — Exception Trivy
+- Création de `.trivyignore` avec un exemple d'exception commentée conforme à la règle R8 (identifiant, justification, validation RSSI, expiration `exp:2027-01-16` limitée à 30 jours).
+
+#### Étape 12 — Matrice de conformité PSSI
+
+| Règle | Contrôle automatisé | Où dans le pipeline | Preuve produite | Limite ou risque résiduel |
+|---|---|---|---|---|
+| **R1** (Secrets) | Gitleaks (`fetch-depth: 0`), pre-commit, Secret scanning + Push protection | `security.yml` (`secrets`), local (`.pre-commit-config.yaml`), GitHub Settings | Statut check `Secrets (gitleaks)`, artefact `gitleaks-results.sarif`, `.gitleaksignore` | Les secrets « lisibles » à faible entropie peuvent échapper à Gitleaks ; la révocation reste manuelle. |
+| **R2** (Revue & approbation) | Ruleset `main` (PR + 1 approbation + Code Owners), environnement `production` (`Required reviewers` + `Prevent self-review`) | GitHub Ruleset, `cd.yml` (`deploy-production`) | Historique des PR et approbations d'environnement | L'efficacité dépend de la rigueur de relecture du binôme. |
+| **R3** (Vulnérabilités High/Critical) | `pip-audit`, Trivy (`fs` et `image`, `ignore-unfixed: true`, `exit-code: '1'`), Dependabot | `security.yml` (`sca`, `image`), `.github/dependabot.yml` | Statut checks `Sca` et `Image and SBOM scan` | Les CVE sans correctif (`unfixed`) ne bloquent pas ; les CVE `MEDIUM`/`LOW` ne sont pas bloquantes. |
+| **R4** (Analyse statique ≥ Medium) | Bandit (`--severity-level medium`), Semgrep (`p/python`, `p/owasp-top-ten`) | `security.yml` (`bandit`, `sast`) | Statut check `Bandit`, rapport SARIF Semgrep | Semgrep est configuré en mode rapport (non bloquant) ; les règles ne couvrent pas toute la logique métier. |
+| **R5** (Images minimales & non-root) | `Dockerfile` (`python:3.12-slim` + `apt-get upgrade`, `USER 10001`), Trivy `image` | `Dockerfile`, `security.yml` (`image`), `cd.yml` | Digest immuable GHCR, `docker exec id` (`uid=10001`), check `Image and SBOM scan` | La présence de `USER 10001` n'est pas vérifiée automatiquement par un linter Dockerfile (ex. Hadolint). |
+| **R6** (SBOM) | Trivy (`format: cyclonedx`) | `security.yml` (`image`) | Artefact `trivy-sbom-report` (`results.sbom.json`) | Produit sur `push`/`pull_request` dans `security.yml`, mais pas rattaché directement aux GitHub Releases de `cd.yml`. |
+| **R7** (Moindre privilège & secrets) | `permissions: {}` par défaut, droits par job, `persist-credentials: false`, SHA pinning, secrets d'environnement | Tous les workflows (`.github/workflows/*.yml`), `Settings › Environments` | Fichiers YAML des workflows, logs de déploiement | La rotation des secrets d'environnement reste manuelle. |
+| **R8** (Dérogations ≤ 30 j) | `.trivyignore` (format `exp:YYYY-MM-DD`, validation RSSI) | `.trivyignore` | Fichier `.trivyignore` versionné dans Git | Pas de contrôle automatisé bloquant la durée ≤ 30 jours ou l'approbation RSSI dans le fichier. |
+| **R9** (Tests dynamiques en recette) | **Non couverte** | — | — | **Proposition** : lancer un scanner dynamique (DAST) sur l'application démarrée en `recette` pour tester a chaud. |
+| **R10** (Rétention ≥ 90 j) | `upload-artifact` (`retention-days: 90`), logs GitHub Actions (90 jours par défaut) | `security.yml` (`image`) | Artefact `trivy-sbom-report` conservé 90 jours, historique Actions | Vérifier périodiquement les paramètres de rétention au niveau du dépôt/organisation. |
 
 ## Jour 4 – DAST, non-régression, performance du pipeline
