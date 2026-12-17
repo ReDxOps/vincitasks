@@ -5,8 +5,7 @@ on:
     branches: ["main"]
     tags: ["v*.*.*"]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   image:
@@ -61,6 +60,8 @@ jobs:
       packages: read
     environment: recette
     needs: image
+    env:
+      SECRET_KEY: ${{ secrets.SECRET_KEY }}
 
     steps:
       - name: Checkout code
@@ -87,6 +88,8 @@ jobs:
       packages: read
     environment: production
     needs: [image, deploy-recette]
+    env:
+      SECRET_KEY: ${{ secrets.SECRET_KEY }}
 
     steps:
       - name: Checkout code
