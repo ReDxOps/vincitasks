@@ -5,8 +5,7 @@ on:
     branches: ["main"]
     tags: ["v*.*.*"]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   image:
@@ -22,7 +21,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
-
+        with:
+          persist-credentials: false
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 #v4.4.1
 
@@ -61,10 +61,14 @@ jobs:
       packages: read
     environment: recette
     needs: image
+    env:
+      SECRET_KEY: ${{ secrets.SECRET_KEY }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 #v4.8.0
@@ -87,11 +91,15 @@ jobs:
       packages: read
     environment: production
     needs: [image, deploy-recette]
+    env:
+      SECRET_KEY: ${{ secrets.SECRET_KEY }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
-
+        with:
+          persist-credentials: false
+          
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 #v4.8.0
         with:
@@ -128,5 +136,7 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
-        
+        with:
+          persist-credentials: false
+                  
       - run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
