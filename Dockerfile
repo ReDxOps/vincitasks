@@ -12,6 +12,8 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 FROM python:${PYTHON_VERSION} AS serve
 
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 ARG APP_VERSION
 
 ENV APP_VERSION=${APP_VERSION} \
