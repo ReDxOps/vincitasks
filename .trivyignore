@@ -1,0 +1,5 @@
+# Format d'exception Trivy
+# Exemple d'exception fictive commentée :
+# CVE-2026-00000 exp:2027-01-16
+# Justification : Aucun correctif disponible dans l'image de base python:3.12-slim
+# Validé par : RSSI (17/12/2026)
