@@ -8,11 +8,16 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: dast-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   dast:
     name: dast
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
 
@@ -22,8 +27,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 #v4.4.1
+
       - name: Docker build
-        run: docker build -t vincitasks:dast .
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc #v7.4.0
+        with:
+          push: false
+          load: true
+          tags: vincitasks:dast
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Run container and create task
         run: |
