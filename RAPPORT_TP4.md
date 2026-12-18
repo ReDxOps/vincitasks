@@ -29,7 +29,7 @@ Dépôt : https://github.com/ReDxOps/vincitasks
 - Ajout de [`tests/test_en_tetes.py`](tests/test_en_tetes.py) pour vérifier ces en-têtes sur `/health`, `/tasks`, `/tasks/search?q=test` et `/inexistant` (non-régression du DAST).
 - Relance du DAST après merge (run `50376393505`, `1m40s`) : **succès**.
 
-![Résultats verts après correction des en-têtes](captures/resultatsVerts.png)
+![Résultats verts après correction des en-têtes](captures/dast-succes.png)
 
 ---
 
@@ -39,7 +39,7 @@ Dépôt : https://github.com/ReDxOps/vincitasks
 Le test remplace `routes.get_db` par `SondeConnexion` pour intercepter chaque appel à `execute()` (le puits SQL). Les requêtes de test envoient un marqueur (`ZZTAINTZZ`) dans les entrées utilisateur. Si ce marqueur apparaît dans le texte SQL au lieu d'être dans les paramètres liés, la donnée a traversé le flux sans paramétrage : une injection est possible.
 
 ### Échec sur le code de départ (`4518af6`)
-![Échec du test IAST sur le code initial](captures/testCasé.png)
+![Échec du test IAST sur le code initial](captures/iast-fail.png)
 
 ```text
 FAILED tests/test_iast.py::test_aucune_entree_utilisateur_dans_le_sql[get-/tasks/search?q=ZZTAINTZZ-None]
