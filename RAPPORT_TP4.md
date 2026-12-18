@@ -41,17 +41,8 @@ Le test remplace `routes.get_db` par `SondeConnexion` pour intercepter chaque ap
 ### Échec sur le code de départ (`4518af6`)
 ![Échec du test IAST sur le code initial](captures/iast-fail.png)
 
-```text
-FAILED tests/test_iast.py::test_aucune_entree_utilisateur_dans_le_sql[get-/tasks/search?q=ZZTAINTZZ-None]
-E AssertionError: Entrée non paramétrée détectée dans : ["SELECT * FROM tasks WHERE title LIKE '%ZZTAINTZZ%'"]
-========================= 1 failed, 2 passed in 0.07s ==========================
-```
-
 ### Succès sur le code corrigé
-```text
-tests/test_iast.py ...                                                   [100%]
-============================== 3 passed in 0.05s ===============================
-```
+![Succès du test IAST sur le code corrigé](captures/iast-pass.png)
 
 ### Limites du test sur VinciTasks
 - **Désérialisation YAML (`yaml.load` sur `/tasks/import`)** : ne passe pas par `execute()`, donc invisible pour la sonde SQL.
