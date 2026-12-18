@@ -69,10 +69,10 @@ Optimisations appliquées :
 
 | Workflow | Durée avant | Optimisation | Durée après |
 | --- | --- | --- | --- |
-| CI (`ci.yml`) | ~39–43 s | `paths-ignore` + `timeout-minutes: 10` | *À mesurer après merge (0 s sur docs)* |
-| Security (`security.yml`) | ~46–54 s | `paths-ignore` + `concurrency` + `timeout-minutes: 10` | *À mesurer après merge (0 s sur docs)* |
+| CI (`ci.yml`) | ~39–43 s | `paths-ignore` + `timeout-minutes: 10` | **0 s** sur docs (`10–14 s`/job hors file runner) |
+| Security (`security.yml`) | ~46–54 s | `paths-ignore` + `concurrency` + `timeout-minutes: 10` | **0 s** sur docs (`~54–58 s` sinon) |
 | CD (`cd.yml`) | ~58–86 s | Cache Docker GHA déjà en place | ~58–86 s |
-| DAST (`dast.yml`) | ~100 s | `concurrency` + `timeout-minutes: 15` + cache Docker GHA | *À mesurer après merge* |
+| DAST (`dast.yml`) | ~100 s | `concurrency` + `timeout-minutes: 15` + cache Docker GHA | **96 s** (`1m36s`, 1er run avec cache) |
 
 ---
 
