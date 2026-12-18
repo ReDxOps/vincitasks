@@ -26,7 +26,7 @@ jobs:
 
       - name: Run container and create task
         run: |
-          docker run -p 8000:8000 vincitasks:dast
+          docker run -p 8000:8000 -d vincitasks:dast
           curl -sf -X POST http://localhost:8000/tasks \
             -H "Content-Type: application/json" \
             -d '{"title": "test"}'
