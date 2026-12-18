@@ -318,5 +318,3 @@ Problèmes détectés sur le code actuel (run `50072374913`) :
 | **R8** (Dérogations ≤ 30 j) | `.trivyignore` (format `exp:YYYY-MM-DD`, validation RSSI) | `.trivyignore` | Fichier `.trivyignore` versionné dans Git | Pas de contrôle automatisé bloquant la durée ≤ 30 jours ou l'approbation RSSI dans le fichier. |
 | **R9** (Tests dynamiques en recette) | **Non couverte** | — | — | **Proposition** : lancer un scanner dynamique (DAST) sur l'application démarrée en `recette` pour tester a chaud. |
 | **R10** (Rétention ≥ 90 j) | `upload-artifact` (`retention-days: 90`), logs GitHub Actions (90 jours par défaut) | `security.yml` (`image`) | Artefact `trivy-sbom-report` conservé 90 jours, historique Actions | Vérifier périodiquement les paramètres de rétention au niveau du dépôt/organisation. |
-
-## Jour 4 – DAST, non-régression, performance du pipeline
