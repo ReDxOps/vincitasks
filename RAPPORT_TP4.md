@@ -29,7 +29,7 @@ Dépôt : https://github.com/ReDxOps/vincitasks
 - Ajout de [`tests/test_en_tetes.py`](tests/test_en_tetes.py) pour vérifier ces en-têtes sur `/health`, `/tasks`, `/tasks/search?q=test` et `/inexistant` (non-régression du DAST).
 - Relance du DAST après merge (run `50376393505`, `1m40s`) : **succès**.
 
-![Résultats verts après correction des en-têtes](captures/resultatsVerts.png)
+![Résultats verts après correction des en-têtes](captures/dast-succes.png)
 
 ---
 
@@ -39,19 +39,10 @@ Dépôt : https://github.com/ReDxOps/vincitasks
 Le test remplace `routes.get_db` par `SondeConnexion` pour intercepter chaque appel à `execute()` (le puits SQL). Les requêtes de test envoient un marqueur (`ZZTAINTZZ`) dans les entrées utilisateur. Si ce marqueur apparaît dans le texte SQL au lieu d'être dans les paramètres liés, la donnée a traversé le flux sans paramétrage : une injection est possible.
 
 ### Échec sur le code de départ (`4518af6`)
-![Échec du test IAST sur le code initial](captures/testCasé.png)
-
-```text
-FAILED tests/test_iast.py::test_aucune_entree_utilisateur_dans_le_sql[get-/tasks/search?q=ZZTAINTZZ-None]
-E AssertionError: Entrée non paramétrée détectée dans : ["SELECT * FROM tasks WHERE title LIKE '%ZZTAINTZZ%'"]
-========================= 1 failed, 2 passed in 0.07s ==========================
-```
+![Échec du test IAST sur le code initial](captures/iast-fail.png)
 
 ### Succès sur le code corrigé
-```text
-tests/test_iast.py ...                                                   [100%]
-============================== 3 passed in 0.05s ===============================
-```
+![Succès du test IAST sur le code corrigé](captures/iast-pass.png)
 
 ### Limites du test sur VinciTasks
 - **Désérialisation YAML (`yaml.load` sur `/tasks/import`)** : ne passe pas par `execute()`, donc invisible pour la sonde SQL.
@@ -69,10 +60,10 @@ Optimisations appliquées :
 
 | Workflow | Durée avant | Optimisation | Durée après |
 | --- | --- | --- | --- |
-| CI (`ci.yml`) | ~39–43 s | `paths-ignore` + `timeout-minutes: 10` | *À mesurer après merge (0 s sur docs)* |
-| Security (`security.yml`) | ~46–54 s | `paths-ignore` + `concurrency` + `timeout-minutes: 10` | *À mesurer après merge (0 s sur docs)* |
+| CI (`ci.yml`) | ~39–43 s | `paths-ignore` + `timeout-minutes: 10` | **0 s** sur docs (`10–14 s`/job hors file runner) |
+| Security (`security.yml`) | ~46–54 s | `paths-ignore` + `concurrency` + `timeout-minutes: 10` | **0 s** sur docs (`~54–58 s` sinon) |
 | CD (`cd.yml`) | ~58–86 s | Cache Docker GHA déjà en place | ~58–86 s |
-| DAST (`dast.yml`) | ~100 s | `concurrency` + `timeout-minutes: 15` + cache Docker GHA | *À mesurer après merge* |
+| DAST (`dast.yml`) | ~100 s | `concurrency` + `timeout-minutes: 15` + cache Docker GHA | **96 s** (`1m36s`, 1er run avec cache) |
 
 ---
 
